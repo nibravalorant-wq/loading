@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<style>
+html, body { margin:0; height:100%; overflow:hidden; background:#0d0b13; }
+/* Hintergrundvideo formatfüllend */
+#bg { position:fixed; left:50%; top:50%; width:max(100vw,177.78vh); height:max(100vh,56.25vw); transform:translate(-50%,-50%); pointer-events:none; }
+/* kleiner, sichtbarer Player für das Lied oben rechts */
+#song { position:fixed; right:30px; top:30px; width:320px; height:200px; border:2px solid #8b5cf6; border-radius:10px; }
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="song"></div>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+// Diese Datei gehört auf deinen Webspace (https), nicht in die Resource.
+const q = new URLSearchParams(location.search);
+const start = Number(q.get('s')) || 0;
+let song;
+const tell = data => parent.postMessage(data, '*');
+function onYouTubeIframeAPIReady() {
+  new YT.Player('bg', { videoId: q.get('v'),
+    playerVars: { autoplay: 1, mute: 1, controls: 0, loop: 1, playlist: q.get('v'), playsinline: 1, rel: 0 },
+    events: { onReady: e => { e.target.mute(); e.target.playVideo(); } } });
+  song = new YT.Player('song', { videoId: q.get('m'), width: 320, height: 200,
+    playerVars: { autoplay: 1, start, controls: 0, playsinline: 1, rel: 0 },
+    events: {
+      onReady: e => { e.target.setVolume(Number(q.get('vol')) || 30); e.target.playVideo(); tell({ yt: 'ready' }); },
+      onStateChange: e => {
+        if (e.data === YT.PlayerState.ENDED) { song.seekTo(start); song.playVideo(); }
+        tell({ yt: 'state', playing: e.data === YT.PlayerState.PLAYING });
+      },
+      onError: e => console.log('YouTube-Fehler', e.data),
+    } });
+}
+window.addEventListener('message', ({ data }) => {
+  if (!song || !song.playVideo) return;
+  if (data.cmd === 'volume') song.setVolume(data.value);
+  if (data.cmd === 'play') song.playVideo();
+  if (data.cmd === 'pause') song.pauseVideo();
+});
+</script>
+</body>
+</html>
